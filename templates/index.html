@@ -289,6 +289,8 @@
 #saisie-message.ok{color:#166534}
 #saisie-message.ko{color:#991b1b}
 @media (max-width:860px){.bay{flex-basis:64px;height:112px}.bay .num{font-size:1.05rem}}
+.bloc+.bloc{margin-top:30px;padding-top:26px;border-top:4px solid rgba(255,255,255,.16)}
+.bloc-titre{color:rgba(255,255,255,.85);font-weight:700;font-size:.9rem;letter-spacing:.06em;margin-bottom:14px}
     </style>
 <link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css') }}">
 </head>
@@ -588,17 +590,35 @@ function normaliserNumero(t) {
 }
 
 function dessinerParking(places) {
-    const tri = [...places].sort((a, b) =>
-        String(a.numero).localeCompare(String(b.numero), 'fr', {numeric: true}));
-    const moitie = Math.ceil(tri.length / 2);
+    // Regroupe les places par lettre (A, B, C, D...) puis associe les lettres deux par deux :
+    // chaque paire forme un bloc avec sa propre allée, son entrée et sa sortie.
+    const groupes = {};
+    places.forEach(x => {
+        const l = (String(x.numero).match(/^[A-Za-z]+/) || ['?'])[0].toUpperCase();
+        (groupes[l] = groupes[l] || []).push(x);
+    });
+    const lettres = Object.keys(groupes).sort();
     const cibleId = placeSelectionnee ? placeSelectionnee.id : idCible;
+    const trier = liste => [...liste].sort((a, b) =>
+        String(a.numero).localeCompare(String(b.numero), 'fr', {numeric: true}));
     const bay = (x, rang) => `<div id="p-${x.id_place}" class="bay ${rang} ${x.statut}${x.id_place === cibleId ? ' cible' : ''}"
         onclick="selectionnerPlace(${x.id_place}, '${x.numero}', '${x.statut}')">
         <span class="num">${x.numero}</span>${x.statut === 'occupee' ? '<span class="voiture"></span>' : ''}</div>`;
-    document.getElementById('grid-zone').innerHTML =
-        `<div class="rangee">${tri.slice(0, moitie).map(x => bay(x, 'haut')).join('')}</div>
-         <div class="allee"><span>ENTRÉE ➜</span><span>⬅ SORTIE</span></div>
-         <div class="rangee">${tri.slice(moitie).map(x => bay(x, 'bas')).join('')}</div>`;
+    const rangee = (l, rang) => l
+        ? `<div class="rangee">${trier(groupes[l]).map(x => bay(x, rang)).join('')}</div>` : '';
+
+    let html = '';
+    for (let i = 0; i < lettres.length; i += 2) {
+        const n = i / 2 + 1;
+        const h = lettres[i], b = lettres[i + 1];
+        html += `<div class="bloc">
+            <div class="bloc-titre">Entrée ${n} · zone${b ? 's' : ''} ${h}${b ? ' et ' + b : ''}</div>
+            ${rangee(h, 'haut')}
+            <div class="allee"><span>ENTRÉE ${n} ➜</span><span>⬅ SORTIE ${n}</span></div>
+            ${rangee(b, 'bas')}
+        </div>`;
+    }
+    document.getElementById('grid-zone').innerHTML = html;
 }
 
 function selectionnerPlace(idPlace, numero, statut) {
