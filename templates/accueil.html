@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nav_Park – Réservez votre place sans stress à Douala</title>
+<style>
+  :root{
+    --nuit:#0f1b2d; --bitume:#1e2a3d; --ligne:#f5c518; --craie:#f4f6f9;
+    --texte:#1b2433; --doux:#5b6678; --libre:#4ade80;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  body{font-family:"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;color:var(--texte);background:#fff;line-height:1.6}
+  a{color:inherit;text-decoration:none}
+  :focus-visible{outline:3px solid var(--ligne);outline-offset:3px}
+
+  /* Hero : photo d'un vrai parking + voile sombre (le voile reste visible même si la photo manque) */
+  .hero{
+    min-height:100vh;display:flex;flex-direction:column;color:#fff;
+    background:
+      linear-gradient(100deg,rgba(15,27,45,.92) 0%,rgba(15,27,45,.72) 55%,rgba(15,27,45,.45) 100%),
+      url("{{ url_for('static', filename='img/parking.jpg') }}") center/cover no-repeat,
+      var(--nuit);
+  }
+  nav{display:flex;align-items:center;justify-content:space-between;padding:20px 5vw;position:relative}
+  .logo{display:flex;align-items:center;gap:12px;font-weight:700;font-size:1.2rem}
+  .logo i{width:6px;height:28px;background:var(--ligne);border-radius:2px;box-shadow:12px 0 0 var(--ligne)}
+  .logo span{margin-left:12px}
+  .liens{display:flex;align-items:center;gap:28px;font-size:.98rem}
+  .liens a:hover{color:var(--ligne)}
+  .btn{display:inline-block;padding:14px 26px;border-radius:8px;font-weight:700;font-size:1rem;border:2px solid transparent;transition:transform .15s,background .15s}
+  .btn:hover{transform:translateY(-2px)}
+  .btn-jaune{background:var(--ligne);color:var(--nuit)}
+  .btn-jaune:hover{background:#ffd43b}
+  .btn-contour{border-color:rgba(255,255,255,.7);color:#fff}
+  .btn-contour:hover{background:rgba(255,255,255,.12)}
+  .liens .btn{padding:10px 20px}
+  .burger{display:none;background:none;border:2px solid rgba(255,255,255,.6);color:#fff;border-radius:8px;padding:8px 12px;font-size:1.1rem;cursor:pointer}
+
+  .hero-corps{flex:1;display:grid;grid-template-columns:1.25fr 1fr;gap:48px;align-items:center;padding:30px 5vw 70px}
+  h1{font-size:clamp(2.2rem,5.2vw,4rem);line-height:1.08;letter-spacing:-.02em;font-weight:800;max-width:15ch}
+  .intro{margin:22px 0 32px;font-size:1.15rem;max-width:46ch;color:#dbe3ee}
+  .actions{display:flex;flex-wrap:wrap;gap:14px}
+
+  /* Panneau « entrée de parking » alimenté par ton API */
+  .panneau{background:rgba(15,27,45,.82);border:3px solid #fff;border-radius:14px;padding:26px 28px;max-width:380px;justify-self:end;width:100%;backdrop-filter:blur(4px)}
+  .panneau h2{font-size:1rem;font-weight:600;color:#cfd8e6}
+  .grand{font-size:clamp(3.6rem,9vw,5.6rem);font-weight:800;line-height:1;margin:6px 0 2px;color:var(--libre);font-variant-numeric:tabular-nums}
+  .grand small{display:block;font-size:1rem;font-weight:600;color:#fff;margin-top:6px}
+  .detail{display:flex;gap:18px;margin-top:18px;padding-top:16px;border-top:1px solid rgba(255,255,255,.25);font-size:.95rem}
+  .detail b{display:block;font-size:1.3rem}
+  .pt{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
+
+  /* Sections */
+  section{padding:80px 5vw}
+  .centre{max-width:1100px;margin:0 auto}
+  h2.titre{font-size:clamp(1.7rem,3.4vw,2.4rem);line-height:1.2;letter-spacing:-.01em;margin-bottom:12px;max-width:22ch}
+  .sous{color:var(--doux);max-width:56ch;margin-bottom:44px}
+
+  .etapes{display:grid;grid-template-columns:repeat(3,1fr);gap:36px;list-style:none}
+  .etapes li{border-top:4px solid var(--ligne);padding-top:18px}
+  .etapes b{display:block;font-size:2rem;color:var(--nuit);line-height:1}
+  .etapes h3{font-size:1.2rem;margin:10px 0 6px}
+  .etapes p{color:var(--doux)}
+
+  .avantages{background:var(--craie)}
+  .colonnes{display:grid;grid-template-columns:repeat(3,1fr);gap:0}
+  .colonnes div{padding:6px 32px}
+  .colonnes div+div{border-left:1px solid #d5dbe5}
+  .colonnes div:first-child{padding-left:0}
+  .colonnes h3{font-size:1.15rem;margin-bottom:8px}
+  .colonnes p{color:var(--doux)}
+
+  .appel{background:var(--bitume);color:#fff;text-align:center}
+  .appel h2{font-size:clamp(1.6rem,3.2vw,2.2rem);margin-bottom:10px}
+  .appel p{color:#cfd8e6;margin-bottom:28px}
+
+  footer{background:var(--nuit);color:#9fb0c8;text-align:center;padding:26px 5vw;font-size:.92rem}
+
+  /* Mobile et tablette */
+  @media (max-width:860px){
+    .hero-corps{grid-template-columns:1fr;gap:36px;padding-bottom:50px}
+    .panneau{justify-self:start}
+    .etapes{grid-template-columns:1fr;gap:28px}
+    .colonnes{grid-template-columns:1fr}
+    .colonnes div,.colonnes div:first-child{padding:20px 0}
+    .colonnes div+div{border-left:0;border-top:1px solid #d5dbe5}
+    section{padding:56px 5vw}
+    .burger{display:block}
+    .liens{display:none;position:absolute;top:100%;left:5vw;right:5vw;flex-direction:column;align-items:stretch;gap:0;background:var(--nuit);border-radius:12px;padding:10px;z-index:5;text-align:center}
+    .liens.ouvert{display:flex}
+    .liens a{padding:14px}
+  }
+  @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <nav>
+    <a class="logo" href="/"><i></i><span>NAVIPARK</span></a>
+    <button class="burger" id="burger" aria-label="Ouvrir le menu" aria-expanded="false">Menu</button>
+    <div class="liens" id="liens">
+      <a href="#fonctionnement">Comment ça marche</a>
+      <a href="#avantages">Avantages</a>
+      <a href="/connexion">Se connecter</a>
+      <a class="btn btn-jaune" href="/parking">Réserver</a>
+    </div>
+  </nav>
+
+  <div class="hero-corps">
+    <div>
+      <h1>Trouvez votre place avant même d’arriver.</h1>
+      <p class="intro">Consultez les places libres en temps réel, réservez votre emplacement et payez en quelques clics, par Mobile Money ou par carte.</p>
+      <div class="actions">
+        <a class="btn btn-jaune" href="/parking">Voir le plan du parking</a>
+        <a class="btn btn-contour" href="/connexion">Créer un compte</a>
+      </div>
+    </div>
+
+    <aside class="panneau" aria-live="polite">
+      <h2>Places libres en ce moment</h2>
+      <div class="grand" id="n-libres">–<small id="lbl-libres">Mise à jour en cours…</small></div>
+      <div class="detail">
+        <div><span class="pt" style="background:#f87171"></span>Occupées<b id="n-occ">–</b></div>
+        <div><span class="pt" style="background:#fbbf24"></span>Réservées<b id="n-res">–</b></div>
+      </div>
+    </aside>
+  </div>
+</header>
+
+<section id="fonctionnement">
+  <div class="centre">
+    <h2 class="titre">Réserver prend moins d’une minute</h2>
+    <p class="sous">Pas de tour du parking à chercher une place : vous arrivez, votre emplacement vous attend.</p>
+    <ol class="etapes">
+      <li><b>1</b><h3>Choisissez une place</h3><p>Le plan montre en direct les places libres, occupées et réservées.</p></li>
+      <li><b>2</b><h3>Indiquez votre créneau</h3><p>Sélectionnez votre véhicule, l’heure d’arrivée et la durée. Le total s’affiche tout de suite.</p></li>
+      <li><b>3</b><h3>Payez et garez-vous</h3><p>Votre réservation est confirmée dès le paiement. Retrouvez-la dans « Ma réservation ».</p></li>
+    </ol>
+  </div>
+</section>
+
+<section class="avantages" id="avantages">
+  <div class="centre">
+    <h2 class="titre">Un parking qui sait où sont ses places</h2>
+    <p class="sous">Des capteurs détectent chaque place occupée ou libre, et le plan se met à jour sans intervention.</p>
+    <div class="colonnes">
+      <div><h3>Disponibilité en temps réel</h3><p>Chaque place est suivie par un capteur : ce que vous voyez à l’écran est ce qui se passe sur place.</p></div>
+      <div><h3>Paiement simple</h3><p>Mobile Money, carte ou espèces. Une réservation non payée est libérée au bout de 15 minutes.</p></div>
+      <div><h3>Tout depuis votre téléphone</h3><p>Le site s’adapte à tous les écrans : réservez, annulez ou consultez votre place où que vous soyez.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="appel">
+  <div class="centre">
+    <h2>Prêt à garer sans stress ?</h2>
+    <p>Créez votre compte et réservez votre première place.</p>
+    <a class="btn btn-jaune" href="/parking">Réserver une place</a>
+  </div>
+</section>
+
+<footer>NAVIPARK · Douala, Cameroun</footer>
+
+<script>
+  // Menu mobile
+  var b = document.getElementById('burger'), l = document.getElementById('liens');
+  b.addEventListener('click', function () {
+    var o = l.classList.toggle('ouvert');
+    b.setAttribute('aria-expanded', o);
+  });
+
+  // Chiffres en direct depuis /api/parkings (si l'API échoue, la page reste utilisable)
+  fetch('/api/parkings')
+    .then(function (r) { if (!r.ok) throw new Error(); return r.json(); })
+    .then(function (liste) {
+      var t = { l: 0, o: 0, r: 0 };
+      liste.forEach(function (p) {
+        t.l += Number(p.libres); t.o += Number(p.occupees); t.r += Number(p.reservees);
+      });
+      var g = document.getElementById('n-libres');
+      g.firstChild.nodeValue = t.l;
+      document.getElementById('lbl-libres').textContent = t.l > 1 ? 'places disponibles' : (t.l === 1 ? 'place disponible' : 'Parking complet');
+      document.getElementById('n-occ').textContent = t.o;
+      document.getElementById('n-res').textContent = t.r;
+      if (t.l === 0) g.style.color = '#f87171';
+    })
+    .catch(function () {
+      document.getElementById('lbl-libres').textContent = 'Données indisponibles pour le moment';
+    });
+</script>
+</body>
+</html>

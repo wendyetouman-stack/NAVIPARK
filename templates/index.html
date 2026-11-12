@@ -1,0 +1,742 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - Parking Intelligent</title>
+    <style>
+        :root {
+            --primary: #1e3c96;
+            --primary-light: #eff6ff;
+            --bg-main: #f8fafc;
+            --sidebar-bg: #1e293b;
+            --card-bg: #ffffff;
+            --libre: #4ade80;
+            --occupee: #f87171;
+            --reservee: #fbbf24;
+            --selectionnee: #2563eb;
+            --text-dark: #0f172a;
+            --text-muted: #64748b;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            background-color: var(--bg-main);
+            color: var(--text-dark);
+            display: flex;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        /* 1. BARRE LATÉRALE (Sidebar Desktop) */
+        .sidebar {
+            width: 260px;
+            background-color: var(--sidebar-bg);
+            color: white;
+            display: flex;
+            flex-direction: column;
+            padding: 24px 16px;
+        }
+
+        .sidebar-brand {
+            font-size: 1.3rem;
+            font-weight: bold;
+            margin-bottom: 32px;
+            padding-left: 12px;
+            letter-spacing: 0.5px;
+            border-left: 4px solid var(--libre);
+        }
+
+        .nav-list {
+            list-style: none;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .nav-item {
+            width: 100%;
+            background: none;
+            border: none;
+            color: #94a3b8;
+            padding: 12px 16px;
+            text-align: left;
+            font-size: 1rem;
+            font-weight: 500;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .nav-item:hover {
+            background-color: rgba(255, 255, 255, 0.05);
+            color: white;
+        }
+
+        .nav-item.active {
+            background-color: var(--primary);
+            color: white;
+        }
+
+        /* 2. ZONE DE CONTENU PRINCIPAL */
+        .main-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* Barre supérieure du Dashboard */
+        .topbar {
+            height: 70px;
+            background-color: var(--card-bg);
+            border-bottom: 1px solid #e2e8f0;
+            display: flex;
+            align-items: center;
+            padding: 0 32px;
+            justify-content: space-between;
+        }
+
+        .topbar h1 {
+            font-size: 1.5rem;
+            color: var(--text-dark);
+        }
+
+        /* Conteneur des vues */
+        .view-container {
+            flex: 1;
+            padding: 32px;
+            overflow-y: auto;
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        /* 3. DESIGN DE LA VUE PLAN */
+        .dashboard-card {
+            background: var(--card-bg);
+            border-radius: 12px;
+            border: 1px solid #e2e8f0;
+            padding: 24px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+        }
+
+        .parking-stats {
+            font-size: 1.1rem;
+            color: var(--text-muted);
+            margin-bottom: 24px;
+        }
+
+        /* Légende alignée */
+        .legend {
+            display: flex;
+            gap: 24px;
+            margin-bottom: 32px;
+            background: var(--bg-main);
+            padding: 12px 20px;
+            border-radius: 8px;
+            width: fit-content;
+            align-items: center;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.9rem;
+            font-weight: 500;
+        }
+
+        .dot {
+            width: 16px;
+            height: 16px;
+            border-radius: 4px;
+        }
+
+        /* Grille des places adaptée aux écrans PC */
+        .places-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+            gap: 16px;
+            margin-bottom: 32px;
+        }
+
+        .place-box {
+            aspect-ratio: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 1.1rem;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s;
+            border: 2px solid transparent;
+        }
+
+        .place-box.libre { background-color: #e6fbf1; color: #166534; border-color: var(--libre); }
+        .place-box.occupee { background-color: #fef2f2; color: #991b1b; border-color: var(--occupee); }
+        .place-box.reservee { background-color: #fffbeb; color: #92400e; border-color: var(--reservee); }
+        
+        .place-box.selected {
+            background-color: var(--selectionnee) !important;
+            color: white !important;
+            transform: scale(1.05);
+            box-shadow: 0 10px 15px -3px rgba(37, 99, 235, 0.3);
+        }
+
+        /* Bouton d'action large */
+        .btn-primary {
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            padding: 14px 28px;
+            border-radius: 8px;
+            font-weight: bold;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: background 0.2s;
+            display: inline-flex;
+        }
+
+        .btn-primary:disabled {
+            background-color: #cbd5e1;
+            cursor: not-allowed;
+        }
+        .res-wrap{max-width:420px;margin:0 auto;border-radius:12px;overflow:hidden;
+  border:1px solid #e2e8f0;background:#e8f4fb}
+.res-header{background:var(--primary);color:#fff;font-weight:bold;padding:18px 24px}
+.res-body{padding:16px}
+.res-place-card{display:flex;justify-content:space-between;align-items:center;
+  background:#fff7f5;border-radius:10px;padding:12px 16px}
+.res-place-card small{display:block;color:var(--text-muted);font-size:.8rem}
+.res-place-card strong{font-size:1.1rem}
+.badge-libre{background:#bbf7d0;color:#166534;font-size:.75rem;padding:2px 12px;border-radius:999px}
+.res-form label{display:block;font-size:.9rem;margin:16px 0 6px;color:#334155}
+.res-form input,.res-form select{width:100%;padding:12px;border:none;border-radius:10px;
+  font-size:1rem;background:#fff}
+.res-form details{margin-top:12px;border:1px dashed #94a3b8;border-radius:10px;padding:12px}
+.res-form summary{cursor:pointer;color:var(--primary);font-weight:600}
+.res-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+.btn-secondaire{margin-top:12px;background:#fff;color:var(--primary);border:1px solid var(--primary);
+  padding:10px 18px;border-radius:8px;font-weight:600;cursor:pointer}
+.res-recap{background:#fff;border-radius:10px;padding:14px 16px;margin-top:16px}
+.res-recap .ligne{display:flex;justify-content:space-between;margin-bottom:8px;color:#475569}
+.res-recap .total{margin-top:16px;margin-bottom:0;color:var(--text-dark);font-weight:bold}
+.btn-bloc{width:100%;justify-content:center;margin-top:16px}
+#res-message{margin-top:16px;padding:12px;border-radius:8px;display:none}
+#res-message.ok{background:#e6fbf1;color:#166534;display:block}
+#res-message.ko{background:#fef2f2;color:#991b1b;display:block}
+
+.resa-item{border:1px solid #e2e8f0;border-radius:10px;padding:16px;margin-bottom:12px;background:#fff}
+.resa-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.resa-top strong{font-size:1.1rem}
+.resa-item p{color:#475569;font-size:.9rem;margin-top:4px}
+.tag{font-size:.75rem;padding:2px 12px;border-radius:999px;font-weight:600}
+.tag.confirmee{background:#bbf7d0;color:#166534}
+.tag.en_attente{background:#fef3c7;color:#92400e}
+.tag.en_cours{background:#dbeafe;color:#1e40af}
+.resa-actions{margin-top:12px}
+.btn-danger{background:#fff;color:#991b1b;border:1px solid #f87171;padding:8px 16px;
+  border-radius:8px;font-weight:600;cursor:pointer}
+
+/* ===== Parking tracé (vue de dessus) ===== */
+.lot-scroll{overflow-x:auto;border-radius:14px;margin-bottom:24px}
+.lot{display:inline-block;min-width:100%;padding:26px 24px;background-color:#2a3446;
+  background-image:radial-gradient(rgba(255,255,255,.04) 1px,transparent 1px);background-size:6px 6px}
+.rangee{display:flex}
+.bay{position:relative;flex:0 0 78px;height:132px;display:flex;justify-content:center;cursor:pointer;
+  border-left:3px solid rgba(255,255,255,.85);transition:background .15s}
+.bay:last-child{border-right:3px solid rgba(255,255,255,.85)}
+.bay.haut{border-top:3px solid rgba(255,255,255,.85);align-items:flex-end;padding-bottom:12px}
+.bay.bas{border-bottom:3px solid rgba(255,255,255,.85);align-items:flex-start;padding-top:12px}
+.bay .num{font-weight:800;font-size:1.2rem;letter-spacing:.04em;color:#fff;transition:transform .15s}
+.bay.libre .num{color:#86efac}
+.bay.reservee .num{color:#fde047}
+.bay.libre:hover{background:rgba(74,222,128,.12)}
+.bay.reservee::after{content:"";position:absolute;inset:0;pointer-events:none;
+  background:repeating-linear-gradient(135deg,rgba(251,191,36,.30) 0 8px,transparent 8px 16px)}
+.voiture{position:absolute;left:16%;right:16%;top:12%;bottom:12%;border-radius:16px 16px 12px 12px;
+  background:linear-gradient(#f87171,#dc4a4a);box-shadow:0 4px 10px rgba(0,0,0,.35)}
+.voiture::before,.voiture::after{content:"";position:absolute;left:12%;right:12%;height:18%;
+  background:rgba(15,27,45,.6);border-radius:6px}
+.voiture::before{top:22%}
+.voiture::after{bottom:14%}
+.bay.cible{background:rgba(245,197,24,.22);box-shadow:inset 0 0 0 3px var(--ligne,#f5c518)}
+.bay.cible .num{color:#fff;transform:scale(1.25)}
+.allee{position:relative;display:flex;justify-content:space-between;align-items:center;height:78px;
+  color:rgba(255,255,255,.75);font-weight:700;letter-spacing:.12em;font-size:.85rem}
+.allee::before{content:"";position:absolute;left:0;right:0;top:50%;border-top:3px dashed rgba(245,197,24,.8)}
+.allee span{position:relative;background:#2a3446;padding:0 12px}
+
+.saisie{margin-bottom:22px;max-width:460px}
+.saisie label{display:block;font-weight:600;margin-bottom:8px}
+.saisie input{width:100%;padding:14px 16px;font-size:1.3rem;font-weight:700;letter-spacing:.08em;
+  text-transform:uppercase;border:2px solid #cbd5e1;border-radius:10px}
+.saisie input:focus{outline:3px solid var(--ligne,#f5c518);border-color:#0f1b2d}
+#saisie-message{margin-top:10px;font-size:.95rem;min-height:1.4em}
+#saisie-message.ok{color:#166534}
+#saisie-message.ko{color:#991b1b}
+@media (max-width:860px){.bay{flex-basis:64px;height:112px}.bay .num{font-size:1.05rem}}
+    </style>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css') }}">
+</head>
+<body>
+
+    <!-- Barre latérale Desktop -->
+    <aside class="sidebar">
+        <div class="sidebar-brand">Smart Parking</div>
+        <ul class="nav-list">
+            <li><button class="nav-item active" id="nav-plan" onclick="basculerOnglet('plan')">Plan du Parking</button></li>
+            <li><button class="nav-item" id="nav-reserver" onclick="basculerOnglet('reserver')">Réserver une place</button></li>
+            <li><button class="nav-item" id="nav-ma-reservation" onclick="basculerOnglet('ma-reservation')">Ma réservation</button></li>
+        </ul>
+        <div class="side-bas">
+            <a class="side-lien" id="lien-admin" href="/admin" style="display:none">Administration</a>
+            <a class="side-lien" href="/">← Accueil</a>
+            <a class="side-lien" href="/deconnexion">Déconnexion</a>
+        </div>
+    </aside>
+
+    <!-- Zone principale -->
+    <main class="main-content">
+        <!-- Topbar -->
+        <header class="topbar">
+            <h1 id="app-title">Chargement du parking...</h1>
+            <div style="font-weight: 500; color: var(--text-muted);">Douala, Cameroun</div>
+        </header>
+
+        <!-- Contenu des Vues -->
+        <div class="view-container">
+            
+            <!-- VUE 1 : PLAN -->
+            <div id="tab-plan" class="tab-content active">
+                <div class="dashboard-card">
+                    <div class="parking-stats" id="parking-stats">Calcul des disponibilités...</div>
+                    
+                    <div class="legend">
+                        <div class="legend-item"><div class="dot" style="background: var(--libre)"></div> Places Libres</div>
+                        <div class="legend-item"><div class="dot" style="background: var(--occupee)"></div> Occupées</div>
+                        <div class="legend-item"><div class="dot" style="background: var(--reservee)"></div> Réservées</div>
+                    </div>
+
+                    <div class="lot-scroll"><div class="lot" id="grid-zone"></div></div>
+
+                    <div class="saisie">
+                        <label for="saisie-place">Repérez votre place sur le plan, puis saisissez son numéro</label>
+                        <input id="saisie-place" type="text" placeholder="Ex. A05" maxlength="10" autocomplete="off" oninput="saisirPlace()">
+                        <div id="saisie-message"></div>
+                    </div>
+
+                    <button class="btn-primary" id="btn-reserver-action" disabled onclick="verifierEtReserver()">
+                        Sélectionnez une place sur le plan
+                    </button>
+                </div>
+            </div>
+               
+            <!-- VUE 2 : FORMULAIRE DE RÉSERVATION (Protégé) -->
+           <div id="tab-reserver" class="tab-content">
+  <div class="res-wrap">
+    <div class="res-header">Réserver une place</div>
+    
+    <div class="res-body res-form">
+
+      <div class="res-place-card">
+        <div><small>Place choisie</small><strong id="res-place-num">—</strong></div>
+        <span class="badge-libre" id="res-badge">Libre</span>
+      </div>
+
+      <div id="res-champs">
+        <label for="res-vehicule">Véhicule</label>
+        <select id="res-vehicule"></select>
+
+        <details id="res-nouveau">
+          <summary>Ajouter un véhicule</summary>
+          <div class="res-grid">
+            <div><label>Plaque *</label><input id="v-plaque" placeholder="LT-123-AB"></div>
+            <div><label>Marque</label><input id="v-marque"></div>
+            <div><label>Modèle</label><input id="v-modele"></div>
+            <div><label>Couleur</label><input id="v-couleur"></div>
+          </div>
+          <button type="button" class="btn-secondaire" onclick="ajouterVehicule()">Enregistrer ce véhicule</button>
+        </details>
+
+        <label for="res-arrivee">Date et heure d'arrivée</label>
+        <input type="datetime-local" id="res-arrivee">
+
+        <label for="res-duree">Durée</label>
+        <select id="res-duree" onchange="estimer()">
+          <option value="1">1 heure</option>
+          <option value="2">2 heures</option>
+          <option value="3">3 heures</option>
+          <option value="4">4 heures</option>
+          <option value="6">6 heures</option>
+          <option value="12">12 heures</option>
+          <option value="24">24 heures</option>
+        </select>
+
+        <div class="res-recap">
+          <div class="ligne"><span>Tarif</span><span id="rc-tarif">—</span></div>
+          <div class="ligne"><span>Durée</span><span id="rc-duree">—</span></div>
+          <div class="ligne total"><span>Total</span><span id="rc-total">—</span></div>
+        </div>
+
+        <button class="btn-primary btn-bloc" onclick="confirmerReservation()">Continuer vers le paiement</button>
+      </div>
+
+      <div id="res-paiement" style="display:none">
+        <div class="res-recap">
+          <div class="ligne total"><span>Montant à payer</span><span id="pay-montant">—</span></div>
+        </div>
+        <label for="pay-mode">Mode de paiement</label>
+        <select id="pay-mode">
+          <option value="mobile_money">Mobile Money</option>
+          <option value="carte">Carte bancaire</option>
+          <option value="especes">Espèces (à l'arrivée)</option>
+        </select>
+        <button class="btn-primary btn-bloc" onclick="payer()">Payer maintenant</button>
+        <button class="btn-secondaire btn-bloc" onclick="annulerEnCours()">Annuler la réservation</button>
+      </div>
+
+      <div id="res-message"></div>
+    </div>
+    </div>
+</div>
+
+<div id="tab-ma-reservation" class="tab-content">
+  <div class="dashboard-card" style="max-width:640px">
+    <h2>Ma réservation</h2>
+    <p style="margin:8px 0 20px;color:var(--text-muted)">Vos réservations en cours ou à venir.</p>
+    <div id="ma-liste">Chargement...</div>
+  </div>
+</div>
+
+        </div>
+    </main>
+
+<script>
+let idParkingActuel = 1;
+let placeSelectionnee = null;
+let tarifActuel = null;
+let placesCourantes = [];
+let idCible = null;
+let reservationEnCours = null;
+
+function basculerOnglet(cible) {
+    document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+    document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+    document.getElementById(`tab-${cible}`).classList.add('active');
+    document.getElementById(`nav-${cible}`).classList.add('active');
+    if (cible === 'reserver') preparerReservation();
+    if (cible === 'ma-reservation') chargerMaReservation();
+}
+
+function formatLocal(d) {
+    const p = n => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+async function preparerReservation() {
+    const msg = document.getElementById('res-message');
+    msg.className = ''; msg.innerText = '';
+    document.getElementById('res-paiement').style.display = 'none';
+    reservationEnCours = null;
+
+    const champs = document.getElementById('res-champs');
+    const badge = document.getElementById('res-badge');
+    if (!placeSelectionnee) {
+        document.getElementById('res-place-num').innerText = 'Aucune place sélectionnée';
+        badge.style.display = 'none';
+        champs.style.display = 'none';
+        return;
+    }
+    document.getElementById('res-place-num').innerText = placeSelectionnee.numero;
+    badge.style.display = 'inline-block';
+    champs.style.display = 'block';
+
+    const rep = await fetch('/api/mes-vehicules');
+    if (rep.status === 401) { window.location.href = '/connexion'; return; }
+    const vehicules = await rep.json();
+    document.getElementById('res-vehicule').innerHTML = vehicules.map(v =>
+        `<option value="${v.id_vehicule}">${v.marque || ''} ${v.modele || ''} · ${v.plaque}</option>`).join('');
+    document.getElementById('res-nouveau').open = vehicules.length === 0;
+
+    const arrivee = document.getElementById('res-arrivee');
+    arrivee.min = formatLocal(new Date());
+    if (!arrivee.value) arrivee.value = formatLocal(new Date());
+
+    tarifActuel = await (await fetch(`/api/parkings/${idParkingActuel}/tarif`)).json();
+    estimer();
+}
+
+function estimer() {
+    const h = parseInt(document.getElementById('res-duree').value);
+    document.getElementById('rc-duree').innerText = `${h} h`;
+    if (!tarifActuel || !tarifActuel.prix_heure) {
+        document.getElementById('rc-tarif').innerText = '—';
+        document.getElementById('rc-total').innerText = '—';
+        return;
+    }
+    const prix = parseFloat(tarifActuel.prix_heure);
+    document.getElementById('rc-tarif').innerText = `${prix.toLocaleString('fr-FR')} FCFA / h`;
+    document.getElementById('rc-total').innerText = `${(prix * h).toLocaleString('fr-FR')} FCFA`;
+}
+
+async function ajouterVehicule() {
+    const msg = document.getElementById('res-message');
+    const rep = await fetch('/api/vehicules', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+            plaque: document.getElementById('v-plaque').value,
+            marque: document.getElementById('v-marque').value,
+            modele: document.getElementById('v-modele').value,
+            couleur: document.getElementById('v-couleur').value
+        })
+    });
+    const res = await rep.json();
+    if (!rep.ok) { msg.className = 'ko'; msg.innerText = res.erreur; return; }
+    ['v-plaque','v-marque','v-modele','v-couleur'].forEach(id => document.getElementById(id).value = '');
+    await preparerReservation();
+    document.getElementById('res-vehicule').value = res.id_vehicule;
+}
+
+async function confirmerReservation() {
+    const msg = document.getElementById('res-message');
+    const idVehicule = document.getElementById('res-vehicule').value;
+    if (!idVehicule) {
+        msg.className = 'ko'; msg.innerText = "Ajoutez d'abord un véhicule."; return;
+    }
+    const arrivee = new Date(document.getElementById('res-arrivee').value);
+    if (isNaN(arrivee)) {
+        msg.className = 'ko'; msg.innerText = "Choisissez la date et l'heure d'arrivée."; return;
+    }
+    const h = parseInt(document.getElementById('res-duree').value);
+    const fin = new Date(arrivee.getTime() + h * 3600000);
+
+    const rep = await fetch('/api/reservations', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+            id_place: placeSelectionnee.id,
+            id_vehicule: idVehicule,
+            date_debut: formatLocal(arrivee),
+            date_fin: formatLocal(fin)
+        })
+    });
+    const res = await rep.json();
+    if (!rep.ok) { msg.className = 'ko'; msg.innerText = res.erreur; return; }
+
+    reservationEnCours = res.id_reservation;
+    const total = parseFloat(tarifActuel.prix_heure) * h;
+    document.getElementById('pay-montant').innerText = `${total.toLocaleString('fr-FR')} FCFA`;
+    document.getElementById('res-champs').style.display = 'none';
+    document.getElementById('res-paiement').style.display = 'block';
+    msg.className = 'ok';
+    msg.innerText = 'Place bloquée 15 minutes. Finalisez le paiement pour confirmer.';
+}
+
+async function terminerReservation(texte) {
+    const numero = placeSelectionnee ? placeSelectionnee.numero : '';
+    placeSelectionnee = null;
+    idCible = null;
+    document.getElementById('saisie-place').value = '';
+    document.getElementById('saisie-message').innerText = '';
+    document.getElementById('saisie-message').className = '';
+    reservationEnCours = null;
+    document.getElementById('res-paiement').style.display = 'none';
+    const btn = document.getElementById('btn-reserver-action');
+    btn.innerText = 'Sélectionnez une place sur le plan';
+    btn.disabled = true;
+    await chargerDonnees();
+    basculerOnglet('plan');
+    alert(texte.replace('{place}', numero));
+}
+
+async function payer() {
+    const msg = document.getElementById('res-message');
+    const rep = await fetch(`/api/reservations/${reservationEnCours}/payer`, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({mode_paiement: document.getElementById('pay-mode').value})
+    });
+    const res = await rep.json();
+    if (!rep.ok) { msg.className = 'ko'; msg.innerText = res.erreur; return; }
+    await terminerReservation('Paiement reçu. Place {place} confirmée.');
+}
+
+async function annulerEnCours() {
+    await fetch(`/api/reservations/${reservationEnCours}/annuler`, {method: 'POST'});
+    await terminerReservation('Réservation annulée. La place {place} est de nouveau libre.');
+}
+
+function normaliserNumero(t) {
+    t = String(t || '').replace(/\s+/g, '').toUpperCase();
+    const m = /^([A-Z]*)0*(\d+)$/.exec(t);
+    return m ? m[1] + Number(m[2]) : t;   // "a5", "A 05" et "A05" donnent le même résultat
+}
+
+function dessinerParking(places) {
+    const tri = [...places].sort((a, b) =>
+        String(a.numero).localeCompare(String(b.numero), 'fr', {numeric: true}));
+    const moitie = Math.ceil(tri.length / 2);
+    const cibleId = placeSelectionnee ? placeSelectionnee.id : idCible;
+    const bay = (x, rang) => `<div id="p-${x.id_place}" class="bay ${rang} ${x.statut}${x.id_place === cibleId ? ' cible' : ''}"
+        onclick="selectionnerPlace(${x.id_place}, '${x.numero}', '${x.statut}')">
+        <span class="num">${x.numero}</span>${x.statut === 'occupee' ? '<span class="voiture"></span>' : ''}</div>`;
+    document.getElementById('grid-zone').innerHTML =
+        `<div class="rangee">${tri.slice(0, moitie).map(x => bay(x, 'haut')).join('')}</div>
+         <div class="allee"><span>ENTRÉE ➜</span><span>⬅ SORTIE</span></div>
+         <div class="rangee">${tri.slice(moitie).map(x => bay(x, 'bas')).join('')}</div>`;
+}
+
+function selectionnerPlace(idPlace, numero, statut) {
+    idCible = idPlace;
+    document.querySelectorAll('.bay.cible').forEach(el => el.classList.remove('cible'));
+    const el = document.getElementById(`p-${idPlace}`);
+    if (el) {
+        el.classList.add('cible');
+        el.scrollIntoView({block: 'nearest', inline: 'center', behavior: 'smooth'});
+    }
+    document.getElementById('saisie-place').value = numero;
+    const msg = document.getElementById('saisie-message');
+    const btn = document.getElementById('btn-reserver-action');
+    if (statut !== 'libre') {
+        placeSelectionnee = null;
+        btn.innerText = 'Sélectionnez une place sur le plan';
+        btn.disabled = true;
+        msg.className = 'ko';
+        msg.innerText = `La place ${numero} est ${statut === 'occupee' ? 'occupée' : 'réservée'}. Choisissez-en une autre.`;
+        return;
+    }
+    placeSelectionnee = { id: idPlace, numero: numero };
+    msg.className = 'ok';
+    msg.innerText = `La place ${numero} est disponible.`;
+    btn.innerText = `Continuer pour réserver la place ${numero}`;
+    btn.disabled = false;
+}
+
+function saisirPlace() {
+    const brut = document.getElementById('saisie-place').value.trim();
+    const msg = document.getElementById('saisie-message');
+    const btn = document.getElementById('btn-reserver-action');
+    placeSelectionnee = null;
+    idCible = null;
+    document.querySelectorAll('.bay.cible').forEach(el => el.classList.remove('cible'));
+    btn.innerText = 'Sélectionnez une place sur le plan';
+    btn.disabled = true;
+    msg.className = ''; msg.innerText = '';
+    if (!brut) return;
+    const x = placesCourantes.find(p => normaliserNumero(p.numero) === normaliserNumero(brut));
+    if (!x) { msg.className = 'ko'; msg.innerText = 'Aucune place ne porte ce numéro sur le plan.'; return; }
+    selectionnerPlace(x.id_place, x.numero, x.statut);
+}
+
+// Vérification de la session avant d'accéder au formulaire
+async function verifierEtReserver() {
+    if (!placeSelectionnee) return;
+
+    try {
+        const response = await fetch('/api/statut-session');
+        const session = await response.json();
+
+        if (session.connecte) {
+            basculerOnglet('reserver');
+        } else {
+            alert("Pour réserver la place " + placeSelectionnee.numero + ", veuillez d'abord vous connecter.");
+            window.location.href = "/connexion";
+        }
+    } catch (err) {
+        console.error("Erreur de vérification de session:", err);
+    }
+}
+
+async function chargerMaReservation() {
+    const zone = document.getElementById('ma-liste');
+    const rep = await fetch('/api/ma-reservation');
+    if (rep.status === 401) { window.location.href = '/connexion'; return; }
+    const liste = await rep.json();
+    if (liste.length === 0) {
+        zone.innerHTML = "<p>Vous n'avez aucune réservation en cours ou à venir.</p>";
+        return;
+    }
+    zone.innerHTML = liste.map(r => {
+        const montant = Number(r.montant).toLocaleString('fr-FR');
+        const etat = r.statut === 'en_attente'
+            ? `<span class="tag en_attente">En attente de paiement</span>`
+            : `<span class="tag ${r.phase === 'en_cours' ? 'en_cours' : 'confirmee'}">
+                 ${r.phase === 'en_cours' ? 'En cours' : 'Confirmée'}</span>`;
+        const annuler = r.statut === 'en_attente'
+            ? `<div class="resa-actions"><button class="btn-danger"
+                 onclick="annulerDepuisListe(${r.id_reservation})">Annuler</button></div>` : '';
+        return `<div class="resa-item">
+            <div class="resa-top"><strong>Place ${r.numero}</strong>${etat}</div>
+            <p>${r.parking}</p>
+            <p>Véhicule : ${r.marque || ''} ${r.modele || ''} · ${r.plaque}</p>
+            <p>Du ${r.debut} au ${r.fin}</p>
+            <p>Montant : ${montant} FCFA</p>${annuler}</div>`;
+    }).join('');
+}
+
+async function annulerDepuisListe(id) {
+    if (!confirm('Annuler cette réservation ?')) return;
+    await fetch(`/api/reservations/${id}/annuler`, {method: 'POST'});
+    await chargerDonnees();
+    await chargerMaReservation();
+}
+
+async function chargerDonnees() {
+    try {
+        // 1. Récupération du parking
+        const resParking = await fetch('/api/parkings');
+        const parkings = await resParking.json();
+        
+        // Si le tableau est vide ou invalide
+        if (!parkings || parkings.length === 0) {
+            document.getElementById('app-title').innerText = "Aucun parking trouvé";
+            return;
+        }
+
+        // On prend le premier parking du tableau renvoyé par l'API
+        const p = parkings[0]; 
+        idParkingActuel = p.id_parking; 
+
+        // Mise à jour des textes du Dashboard
+        document.getElementById('app-title').innerText = p.nom;
+        document.getElementById('parking-stats').innerText = `${p.libres} places libres sur ${p.capacite_totale} disponibles — Niveau 0`;
+
+        // 2. Récupération des places associées
+        const resPlaces = await fetch(`/api/parkings/${idParkingActuel}/places`);
+        const places = await resPlaces.json();
+
+        placesCourantes = places;
+        dessinerParking(places);
+
+    } catch (err) {
+        console.error("Erreur dans chargerDonnees:", err);
+        document.getElementById('app-title').innerText = "Erreur de chargement";
+    }
+}
+
+// Lien « Administration » visible uniquement pour un compte admin déjà connecté
+fetch('/api/statut-session')
+    .then(r => r.json())
+    .then(s => { if (s.admin) document.getElementById('lien-admin').style.display = 'block'; })
+    .catch(() => {});
+
+chargerDonnees();
+setInterval(chargerDonnees, 5000);
+</script>
+</body>
+</html>

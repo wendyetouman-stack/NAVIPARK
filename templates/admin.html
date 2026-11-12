@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Admin - NAVIPARK</title>
+<style>
+  :root{--primary:#1e3c96;--bg:#f8fafc;--side:#1e293b;--libre:#4ade80;--dark:#0f172a;--muted:#64748b}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--dark);
+       display:flex;height:100vh;overflow:hidden}
+  .sidebar{width:240px;background:var(--side);color:#fff;padding:24px 16px;
+           display:flex;flex-direction:column;gap:8px}
+  .brand{font-size:1.2rem;font-weight:bold;margin-bottom:24px;padding-left:12px;
+         border-left:4px solid var(--libre)}
+  .nav{background:none;border:none;color:#94a3b8;padding:12px 16px;text-align:left;
+       font-size:1rem;border-radius:8px;cursor:pointer}
+  .nav:hover{background:rgba(255,255,255,.05);color:#fff}
+  .nav.actif{background:var(--primary);color:#fff}
+  .lien{margin-top:auto;color:#94a3b8;text-decoration:none;padding:12px 16px;font-size:.9rem}
+  main{flex:1;overflow-y:auto;padding:28px}
+  h1{font-size:1.5rem;margin-bottom:20px}
+  .vue{display:none}.vue.actif{display:block}
+  .cartes{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:16px}
+  .carte{background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:18px}
+  .carte small{color:var(--muted);display:block;margin-bottom:6px}
+  .carte strong{font-size:1.5rem}
+  .barre{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
+  select{padding:8px 12px;border:1px solid #cbd5e1;border-radius:8px;font-size:.95rem;background:#fff}
+  .tableau{background:#fff;border:1px solid #e2e8f0;border-radius:12px;overflow-x:auto}
+  table{width:100%;border-collapse:collapse;font-size:.9rem}
+  th,td{padding:12px 14px;text-align:left;border-bottom:1px solid #f1f5f9;white-space:nowrap}
+  th{background:#f8fafc;color:var(--muted);font-weight:600}
+  .vide{padding:24px;color:var(--muted)}
+  .tag{font-size:.75rem;padding:2px 10px;border-radius:999px;font-weight:600}
+  .t-confirmee,.t-paye,.t-libre,.t-actif{background:#bbf7d0;color:#166534}
+  .t-en_attente,.t-reservee,.t-inactif{background:#fef3c7;color:#92400e}
+  .t-annulee,.t-echoue,.t-occupee,.t-en_panne{background:#fee2e2;color:#991b1b}
+</style>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css') }}">
+</head>
+<body>
+<aside class="sidebar">
+  <div class="brand">Admin Parking</div>
+  <button class="nav actif" id="nav-apercu" onclick="ouvrir('apercu')">Vue d'ensemble</button>
+  <button class="nav" id="nav-reservations" onclick="ouvrir('reservations')">Réservations</button>
+  <button class="nav" id="nav-paiements" onclick="ouvrir('paiements')">Paiements</button>
+  <button class="nav" id="nav-capteurs" onclick="ouvrir('capteurs')">Capteurs</button>
+  <a class="lien" href="/parking">← Espace client</a>
+  <a class="lien" style="margin-top:0" href="/deconnexion">Déconnexion</a>
+</aside>
+
+<main>
+  <div class="vue actif" id="vue-apercu">
+    <h1>Vue d'ensemble</h1>
+    <div class="cartes" id="cartes">Chargement...</div>
+  </div>
+
+  <div class="vue" id="vue-reservations">
+    <div class="barre">
+      <h1 style="margin:0">Réservations</h1>
+      <select id="filtre" onchange="charger()">
+        <option value="">Tous les statuts</option>
+        <option value="en_attente">En attente</option>
+        <option value="confirmee">Confirmées</option>
+        <option value="annulee">Annulées</option>
+      </select>
+    </div>
+    <div class="tableau" id="t-reservations"></div>
+  </div>
+
+  <div class="vue" id="vue-paiements">
+    <h1>Paiements</h1>
+    <div class="tableau" id="t-paiements"></div>
+  </div>
+
+  <div class="vue" id="vue-capteurs">
+    <h1>Capteurs</h1>
+    <div class="tableau" id="t-capteurs"></div>
+  </div>
+</main>
+
+<script>
+const esc = s => String(s ?? '').replace(/[&<>"']/g,
+  c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fcfa = n => Number(n).toLocaleString('fr-FR') + ' FCFA';
+const tag = s => `<span class="tag t-${esc(s)}">${esc(String(s).replace('_', ' '))}</span>`;
+let vueActive = 'apercu';
+
+async function api(url) {
+  const r = await fetch(url);
+  if (r.status === 401) { location.href = '/connexion'; throw new Error('401'); }
+  if (r.status === 403) {
+    document.body.innerHTML = '<p style="padding:40px">Accès réservé à l\'administrateur.</p>';
+    throw new Error('403');
+  }
+  return r.json();
+}
+
+function table(entetes, lignes, vide) {
+  if (!lignes.length) return `<div class="vide">${vide}</div>`;
+  return `<table><thead><tr>${entetes.map(e => `<th>${e}</th>`).join('')}</tr></thead>
+          <tbody>${lignes.map(l => `<tr>${l.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+}
+
+function ouvrir(v) {
+  vueActive = v;
+  document.querySelectorAll('.vue').forEach(e => e.classList.remove('actif'));
+  document.querySelectorAll('.nav').forEach(e => e.classList.remove('actif'));
+  document.getElementById('vue-' + v).classList.add('actif');
+  document.getElementById('nav-' + v).classList.add('actif');
+  charger();
+}
+
+async function charger() {
+  if (vueActive === 'apercu') {
+    const s = await api('/api/admin/stats');
+    document.getElementById('cartes').innerHTML = [
+      ['Places libres', s.libres], ['Places occupées', s.occupees], ['Places réservées', s.reservees],
+      ['Revenus du jour', fcfa(s.revenu_jour)], ['Revenus totaux', fcfa(s.revenu_total)],
+      ['Réservations actives', s.reservations_actives], ['Clients inscrits', s.clients],
+      ['Capteurs hors service', s.capteurs_hs]
+    ].map(([t, v]) => `<div class="carte"><small>${t}</small><strong>${v}</strong></div>`).join('');
+  }
+  if (vueActive === 'reservations') {
+    const f = document.getElementById('filtre').value;
+    const l = await api('/api/admin/reservations?statut=' + encodeURIComponent(f));
+    document.getElementById('t-reservations').innerHTML = table(
+      ['N°', 'Client', 'Téléphone', 'Parking', 'Place', 'Véhicule', 'Début', 'Fin', 'Statut', 'Payé'],
+      l.map(r => [r.id_reservation, esc(r.client), esc(r.telephone), esc(r.parking), esc(r.numero),
+                  esc(r.plaque), r.debut, r.fin, tag(r.statut), r.montant ? fcfa(r.montant) : '—']),
+      'Aucune réservation.');
+  }
+  if (vueActive === 'paiements') {
+    const l = await api('/api/admin/paiements');
+    document.getElementById('t-paiements').innerHTML = table(
+      ['N°', 'Date', 'Client', 'Place', 'Mode', 'Montant', 'Statut'],
+      l.map(p => [p.id_paiement, p.date_p, esc(p.client || '—'), esc(p.numero || '—'),
+                  esc(String(p.mode_paiement).replace('_', ' ')), fcfa(p.montant), tag(p.statut)]),
+      'Aucun paiement.');
+  }
+  if (vueActive === 'capteurs') {
+    const l = await api('/api/admin/capteurs');
+    document.getElementById('t-capteurs').innerHTML = table(
+      ['Capteur', 'Référence', 'Place', 'Fonctionnement', 'Dernier état', 'Dernier relevé'],
+      l.map(c => [c.id_capteur, esc(c.reference), esc(c.numero), tag(c.etat_marche),
+                  c.dernier_etat ? tag(c.dernier_etat) : '—', c.dernier_releve || '—']),
+      'Aucun capteur enregistré pour le moment.');
+  }
+}
+
+charger();
+setInterval(charger, 10000);
+</script>
+</body>
+</html>

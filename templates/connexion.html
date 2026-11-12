@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Connexion - Smart Parking</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'Segoe UI',system-ui,sans-serif;background:#f8fafc;color:#0f172a;
+       min-height:100vh;display:flex;align-items:center;justify-content:center;padding:16px}
+  .carte{background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:28px;
+         width:100%;max-width:420px;box-shadow:0 1px 3px rgba(0,0,0,.05)}
+  h1{font-size:1.4rem;margin-bottom:4px;border-left:4px solid #4ade80;padding-left:10px}
+  .sous{color:#64748b;margin:8px 0 20px;font-size:.95rem}
+  .onglets{display:flex;gap:8px;margin-bottom:20px}
+  .onglets button{flex:1;padding:10px;border:none;border-radius:8px;cursor:pointer;
+                  background:#f1f5f9;color:#64748b;font-weight:600}
+  .onglets button.actif{background:#1e3c96;color:#fff}
+  label{display:block;font-size:.85rem;font-weight:600;margin:12px 0 4px}
+  input{width:100%;padding:10px;border:1px solid #cbd5e1;border-radius:8px;font-size:1rem}
+  input:focus{outline:2px solid #2563eb;border-color:transparent}
+  .btn{width:100%;margin-top:20px;padding:12px;border:none;border-radius:8px;
+       background:#1e3c96;color:#fff;font-weight:bold;font-size:1rem;cursor:pointer}
+  .erreur{color:#991b1b;background:#fef2f2;border:1px solid #f87171;border-radius:8px;
+          padding:10px;margin-top:14px;font-size:.9rem;display:none}
+  .retour{display:block;text-align:center;margin-top:18px;color:#64748b;
+          font-size:.9rem;text-decoration:none}
+  #form-inscription{display:none}
+</style>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css') }}">
+</head>
+<body class="auth">
+<div class="ecran">
+<aside class="pano">
+  <a class="pano-logo" href="/"><i></i>NAVIPARK</a>
+  <div><h2>Votre place vous attend.</h2><p>Créez un compte ou connectez-vous pour réserver en quelques clics.</p></div>
+</aside>
+<div class="carte">
+  <h1>Mon compte</h1>
+  <p class="sous">Connectez-vous pour réserver une place.</p>
+
+  <div class="onglets">
+    <button id="onglet-connexion" class="actif" onclick="afficher('connexion')">Connexion</button>
+    <button id="onglet-inscription" onclick="afficher('inscription')">Créer un compte</button>
+  </div>
+
+  <form id="form-connexion" onsubmit="envoyer(event,'/api/connexion')">
+    <label>Email</label><input type="email" name="email" required>
+    <label>Mot de passe</label><input type="password" name="mot_de_passe" required>
+    <button class="btn" type="submit">Se connecter</button>
+  </form>
+
+  <form id="form-inscription" onsubmit="envoyer(event,'/api/inscription')">
+    <label>Nom</label><input name="nom" required>
+    <label>Prénom</label><input name="prenom" required>
+    <label>Téléphone</label><input type="tel" name="telephone" required>
+    <label>Email</label><input type="email" name="email" required>
+    <label>Mot de passe (6 caractères minimum)</label>
+    <input type="password" name="mot_de_passe" minlength="6" required>
+    <button class="btn" type="submit">Créer mon compte</button>
+  </form>
+
+  <div class="erreur" id="erreur"></div>
+  <a class="retour" href="/parking">← Retour au plan du parking</a>
+</div>
+</div>
+
+<script>
+function afficher(vue) {
+  document.getElementById('form-connexion').style.display = vue === 'connexion' ? 'block' : 'none';
+  document.getElementById('form-inscription').style.display = vue === 'inscription' ? 'block' : 'none';
+  document.getElementById('onglet-connexion').classList.toggle('actif', vue === 'connexion');
+  document.getElementById('onglet-inscription').classList.toggle('actif', vue === 'inscription');
+  document.getElementById('erreur').style.display = 'none';
+}
+
+async function envoyer(e, url) {
+  e.preventDefault();
+  const donnees = Object.fromEntries(new FormData(e.target));
+  const zone = document.getElementById('erreur');
+  try {
+    const rep = await fetch(url, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(donnees)
+    });
+    const res = await rep.json();
+    if (rep.ok) {
+      let destination = '/parking';
+      try {
+        const s = await (await fetch('/api/statut-session')).json();
+        if (s.admin) destination = '/admin';
+      } catch (e) { /* en cas d'échec, on reste sur l'espace client */ }
+      window.location.href = destination;
+    } else {
+      zone.innerText = res.erreur || 'Une erreur est survenue.';
+      zone.style.display = 'block';
+    }
+  } catch (err) {
+    zone.innerText = 'Impossible de contacter le serveur.';
+    zone.style.display = 'block';
+  }
+}
+</script>
+</body>
+</html>
