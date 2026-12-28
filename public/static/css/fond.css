@@ -1,0 +1,11 @@
+/* Fond commun à toutes les pages */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(100deg, rgba(15,27,45,.92) 0%, rgba(15,27,45,.72) 55%, rgba(15,27,45,.45) 100%),
+    url("../img/parking.jpg") center/cover no-repeat,
+    #0f1b2d;
+}
