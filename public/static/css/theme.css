@@ -92,3 +92,9 @@ body.auth{display:block;padding:0;background:#fff}
   .auth .carte{padding:24px 5vw}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+.lot-scroll { overflow-x: auto; }
+.lot-scroll  .lot{
+   width: max-content;
+   min-width: 100%;
+}
