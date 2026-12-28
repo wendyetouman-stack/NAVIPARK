@@ -1,3 +1,10 @@
    venv/
    __pycache__/
    .env
+   DATABASE_URL=postgresql://postgres.xxxx:MOTDEPASSE@...pooler.supabase.com:6543/postgres
+SECRET_KEY=une-longue-phrase-secrete-au-hasard
+venv/
+.env
+__pycache__/
+*.pyc
+*.sql
