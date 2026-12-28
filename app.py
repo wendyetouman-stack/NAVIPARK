@@ -3,22 +3,33 @@ from datetime import datetime, timedelta
 from functools import wraps
 from flask import Flask, jsonify, request, render_template, session, redirect
 from werkzeug.security import generate_password_hash, check_password_hash
-import pymysql
-from pymysql.cursors import DictCursor
-from config import DB_CONFIG, SECRET_KEY
+import psycopg2
+from psycopg2.extras import RealDictCursor
+from zoneinfo import ZoneInfo
+from config import DATABASE_URL, SECRET_KEY
 
-app = Flask(__name__)
+app = Flask(__name__,static_folder="public/static")
 app.secret_key = SECRET_KEY
 
+FUSEAU = ZoneInfo("Africa/Douala")
+
+def maintenant():
+    """Heure locale du Cameroun (le serveur Vercel tourne en UTC)."""
+    return datetime.now(FUSEAU).replace(tzinfo=None)
+
 def get_db():
-    config = dict(DB_CONFIG)
-    config["cursorclass"] = DictCursor
-    return pymysql.connect(**config)
+    return psycopg2.connect(DATABASE_URL, cursor_factory=RealDictCursor)
+
+def curseur(db):
+    cur = db.cursor()
+    # NOW() et CURRENT_DATE donnent l'heure du Cameroun pour cette transaction
+    cur.execute("SET LOCAL TIME ZONE 'Africa/Douala'")
+    return cur
 
 def requete(sql, params=(), un=False):
     db = get_db()
     try:
-        with db.cursor() as cur:
+        with curseur(db) as cur:
             cur.execute(sql, params)
             return cur.fetchone() if un else cur.fetchall()
     finally:
@@ -28,12 +39,16 @@ def transaction(*ops):
     db = get_db()
     try:
         ids = []
-        with db.cursor() as cur:
+        with curseur(db) as cur:
             for sql, params in ops:
                 cur.execute(sql, params)
-                ids.append(cur.lastrowid)
+                # INSERT ... RETURNING id : on recupere l'id genere
+                ids.append(list(cur.fetchone().values())[0] if cur.description else None)
         db.commit()
         return ids
+    except Exception:
+        db.rollback()
+        raise
     finally:
         db.close()
 
@@ -45,10 +60,7 @@ def accueil():
 def page_parking():
     return render_template("index.html")
 
-@app.route("/test-db")
-def test_db():
-    tables = requete("SHOW TABLES")
-    return jsonify({"connexion": "ok", "tables": [list(t.values())[0] for t in tables]})
+
 
 #route pour récupérer les informations d'un parking spécifique
 
@@ -56,9 +68,9 @@ def test_db():
 def parkings():
     return jsonify(requete("""
         SELECT p.id_parking, p.nom, p.ville, p.capacite_totale,
-               COALESCE(SUM(pl.statut='libre'),0) AS libres,
-               COALESCE(SUM(pl.statut='occupee'),0) AS occupees,
-               COALESCE(SUM(pl.statut='reservee'),0) AS reservees
+               COUNT(*) FILTER (WHERE pl.statut='libre') AS libres,
+               COUNT(*) FILTER (WHERE pl.statut='occupee') AS occupees,
+               COUNT(*) FILTER (WHERE pl.statut='reservee') AS reservees
         FROM parking p LEFT JOIN place pl ON pl.id_parking = p.id_parking
         GROUP BY p.id_parking"""))
 
@@ -85,7 +97,7 @@ def ajouter_vehicule():
         return jsonify(erreur="La plaque est obligatoire."), 400
     ids = transaction((
         "INSERT INTO vehicule (id_client,plaque,marque,modele,couleur) "
-        "VALUES (%s,%s,%s,%s,%s)",
+        "VALUES (%s,%s,%s,%s,%s) RETURNING id_vehicule",
         (session["id_client"], d["plaque"].strip().upper(), d.get("marque", ""),
          d.get("modele", ""), d.get("couleur", ""))))
     return jsonify(id_vehicule=ids[0]), 201
@@ -110,7 +122,7 @@ def reserver():
         return jsonify(erreur="Dates invalides."), 400
     if fin <= debut:
         return jsonify(erreur="La fin doit être après le début."), 400
-    if debut < datetime.now() - timedelta(minutes=5):
+    if debut < maintenant() - timedelta(minutes=5):
         return jsonify(erreur="Le début ne peut pas être dans le passé."), 400
     veh = requete("SELECT id_vehicule FROM vehicule WHERE id_vehicule=%s AND id_client=%s",
                   (d.get("id_vehicule"), session["id_client"]), un=True)
@@ -121,7 +133,7 @@ def reserver():
         return jsonify(erreur="Cette place n'est plus disponible."), 409
     ids = transaction(
         ("INSERT INTO reservation (id_client,id_vehicule,id_place,date_debut,date_fin,statut) "
-         "VALUES (%s,%s,%s,%s,%s,'en_attente')",
+         "VALUES (%s,%s,%s,%s,%s,'en_attente') RETURNING id_reservation",
          (session["id_client"], d["id_vehicule"], d["id_place"], debut, fin)),
         ("UPDATE place SET statut='reservee' WHERE id_place=%s", (d["id_place"],)),
     )
@@ -138,7 +150,7 @@ def entree():
         return jsonify(erreur="place indisponible"), 409
     ids = transaction(
         ("INSERT INTO session_parking (id_vehicule,id_place,id_reservation,id_tarif,heure_entree) "
-         "VALUES (%s,%s,%s,%s,NOW())",
+         "VALUES (%s,%s,%s,%s,NOW()) RETURNING id_session",
          (d["id_vehicule"], d["id_place"], id_res, d["id_tarif"])),
         ("UPDATE place SET statut='occupee' WHERE id_place=%s", (d["id_place"],)),
     )
@@ -149,7 +161,7 @@ def entree():
 @app.route("/api/sortie/<int:id_session>", methods=["POST"])
 def sortie(id_session):
     s = requete("""SELECT s.id_place, s.heure_sortie, t.prix_heure,
-                   TIMESTAMPDIFF(MINUTE, s.heure_entree, NOW()) AS minutes
+                   FLOOR(EXTRACT(EPOCH FROM (NOW() - s.heure_entree)) / 60)::int AS minutes
                    FROM session_parking s JOIN tarif t ON t.id_tarif = s.id_tarif
                    WHERE s.id_session=%s""", (id_session,), un=True)
     if not s or s["heure_sortie"]:
@@ -174,7 +186,7 @@ def payer(id_session):
         return jsonify(erreur="session non terminée"), 400
     ids = transaction(
         ("INSERT INTO paiement (id_session,montant,mode_paiement,date_paiement,statut) "
-         "VALUES (%s,%s,%s,NOW(),'paye')",
+         "VALUES (%s,%s,%s,NOW(),'paye') RETURNING id_paiement",
          (id_session, s["montant_total"], d["mode_paiement"])),
     )
     return jsonify(id_paiement=ids[0]), 201
@@ -219,7 +231,7 @@ def inscription():
         return jsonify(erreur="Cet email est déjà utilisé."), 409
     ids = transaction((
         "INSERT INTO client (nom,prenom,telephone,email,mot_de_passe,date_inscription) "
-        "VALUES (%s,%s,%s,%s,%s,NOW())",
+        "VALUES (%s,%s,%s,%s,%s,NOW()) RETURNING id_client",
         (d["nom"], d["prenom"], d["telephone"], d["email"],
          generate_password_hash(d["mot_de_passe"])),
     ))
@@ -252,7 +264,7 @@ def liberer_reservations_expirees():
     expirees = requete(
         "SELECT id_reservation, id_place FROM reservation "
         "WHERE statut='en_attente' "
-        "AND date_creation < NOW() - INTERVAL %s MINUTE", (DELAI_PAIEMENT_MIN,))
+        "AND date_creation < NOW() - %s * INTERVAL '1 minute'", (DELAI_PAIEMENT_MIN,))
     for r in expirees:
         transaction(
             ("UPDATE reservation SET statut='annulee' WHERE id_reservation=%s",
@@ -294,7 +306,8 @@ def payer_reservation(id_reservation):
     # Simulation : on enregistre directement le paiement comme réussi.
     ids = transaction(
         ("INSERT INTO paiement (id_reservation,montant,mode_paiement,date_paiement,statut) "
-         "VALUES (%s,%s,%s,NOW(),'paye')", (id_reservation, montant, mode)),
+         "VALUES (%s,%s,%s,NOW(),'paye') RETURNING id_paiement",
+         (id_reservation, montant, mode)),
         ("UPDATE reservation SET statut='confirmee' WHERE id_reservation=%s",
          (id_reservation,)),
     )
@@ -321,13 +334,13 @@ def ma_reservation():
         return jsonify(erreur="Non connecté"), 401
     return jsonify(requete("""
         SELECT r.id_reservation, r.statut,
-               IF(r.date_debut <= NOW(), 'en_cours', 'a_venir') AS phase,
-               DATE_FORMAT(r.date_debut, '%%d/%%m/%%Y à %%Hh%%i') AS debut,
-               DATE_FORMAT(r.date_fin,   '%%d/%%m/%%Y à %%Hh%%i') AS fin,
+               CASE WHEN r.date_debut <= NOW() THEN 'en_cours' ELSE 'a_venir' END AS phase,
+               TO_CHAR(r.date_debut, 'DD/MM/YYYY "à" HH24"h"MI') AS debut,
+               TO_CHAR(r.date_fin,   'DD/MM/YYYY "à" HH24"h"MI') AS fin,
                p.numero, pk.nom AS parking,
                v.plaque, v.marque, v.modele,
                COALESCE(pay.montant,
-                        CEIL(TIMESTAMPDIFF(MINUTE, r.date_debut, r.date_fin) / 60) * t.prix_heure
+                        CEIL(EXTRACT(EPOCH FROM (r.date_fin - r.date_debut)) / 3600) * t.prix_heure
                ) AS montant
         FROM reservation r
         JOIN place p    ON p.id_place = r.id_place
@@ -363,11 +376,11 @@ def page_admin():
 @app.route("/api/admin/stats")
 @admin_requis
 def admin_stats():
-    places = requete("""SELECT COALESCE(SUM(statut='libre'),0) AS libres,
-                        COALESCE(SUM(statut='occupee'),0) AS occupees,
-                        COALESCE(SUM(statut='reservee'),0) AS reservees FROM place""", un=True)
+    places = requete("""SELECT COUNT(*) FILTER (WHERE statut='libre') AS libres,
+                        COUNT(*) FILTER (WHERE statut='occupee') AS occupees,
+                        COUNT(*) FILTER (WHERE statut='reservee') AS reservees FROM place""", un=True)
     rev = requete("""SELECT
-        COALESCE(SUM(CASE WHEN DATE(date_paiement)=CURDATE() THEN montant END),0) AS jour,
+        COALESCE(SUM(CASE WHEN date_paiement::date = CURRENT_DATE THEN montant END),0) AS jour,
         COALESCE(SUM(montant),0) AS total
         FROM paiement WHERE statut='paye'""", un=True)
     actives = requete("""SELECT COUNT(*) AS n FROM reservation
@@ -390,8 +403,8 @@ def admin_reservations():
         SELECT r.id_reservation, r.statut,
                CONCAT(c.prenom, ' ', c.nom) AS client, c.telephone,
                p.numero, pk.nom AS parking, v.plaque,
-               DATE_FORMAT(r.date_debut, '%%d/%%m/%%Y %%Hh%%i') AS debut,
-               DATE_FORMAT(r.date_fin,   '%%d/%%m/%%Y %%Hh%%i') AS fin,
+               TO_CHAR(r.date_debut, 'DD/MM/YYYY HH24"h"MI') AS debut,
+               TO_CHAR(r.date_fin,   'DD/MM/YYYY HH24"h"MI') AS fin,
                pay.montant
         FROM reservation r
         JOIN client c   ON c.id_client = r.id_client
@@ -407,7 +420,7 @@ def admin_reservations():
 def admin_paiements():
     return jsonify(requete("""
         SELECT pay.id_paiement, pay.mode_paiement, pay.statut, pay.montant,
-               DATE_FORMAT(pay.date_paiement, '%%d/%%m/%%Y %%Hh%%i') AS date_p,
+               TO_CHAR(pay.date_paiement, 'DD/MM/YYYY HH24"h"MI') AS date_p,
                CONCAT(c.prenom, ' ', c.nom) AS client, p.numero
         FROM paiement pay
         LEFT JOIN reservation r ON r.id_reservation = pay.id_reservation
@@ -423,7 +436,7 @@ def admin_capteurs():
                (SELECT rc.etat FROM releve_capteur rc
                 WHERE rc.id_capteur = cp.id_capteur
                 ORDER BY rc.date_heure DESC LIMIT 1) AS dernier_etat,
-               (SELECT DATE_FORMAT(MAX(rc.date_heure), '%%d/%%m/%%Y %%Hh%%i')
+               (SELECT TO_CHAR(MAX(rc.date_heure), 'DD/MM/YYYY HH24"h"MI')
                 FROM releve_capteur rc WHERE rc.id_capteur = cp.id_capteur) AS dernier_releve
         FROM capteur cp JOIN place p ON p.id_place = cp.id_place
         ORDER BY p.numero"""))    
